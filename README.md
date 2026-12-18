@@ -40,6 +40,23 @@ krabby   ▓▓▓▓▓▓▓▓▓▓  4.07ms
 
 <sub>For reference, `/usr/bin/true` takes 0.72 ms and an empty compiled C program about 1.0 ms on the same Mac. Linux runs used pokeget 1.6.7 and krabby 0.3.0, pinned to one core.</sub>
 
+### Against its ports
+
+zigdex has two ports that print the same bytes for every sprite: [goosedex](https://github.com/Decryptu/goosedex) in Goose and [rattledex](https://github.com/Decryptu/rattledex) in Rattle, Anthropic's verified language. Rattle only targets x86-64 Linux, so the three were measured together there:
+
+| | zigdex | rattledex | goosedex |
+|:---|---:|---:|---:|
+| `random` | **0.19 ms** | 0.21 ms | 0.46 ms |
+| `pikachu` | **0.17 ms** | 0.20 ms | 0.46 ms |
+| `charizard-mega-x --shiny` | **0.19 ms** | 0.22 ms | 0.48 ms |
+| `1 25 150` | **0.20 ms** | 0.24 ms | 0.48 ms |
+| Peak memory | **0.38 MiB** | **0.38 MiB** | 1.05 MiB |
+| Binary size | **1.20 MB** | 1.22 MB | 2.04 MB |
+
+<sub>Hetzner CCX43 (AMD EPYC Milan), Ubuntu 26.04, Linux 7.0, mean of 5,000 runs with `hyperfine -N`. zigdex with Zig 0.17.1 `ReleaseFast`, goosedex with its Makefile (GCC 15.2, `-O2 -static`), rattledex with Rattle's O3 whole-program build. An empty static program takes about 0.16 ms to start and exit on this machine.</sub>
+
+zigdex stays the fastest. rattledex is 30 to 40 µs behind, about half of it Rattle's runtime starting up, and in exchange its compiler proves it memory safe. goosedex pays for the Goose runtime's startup.
+
 ## Installation
 
 ### Homebrew (macOS)
