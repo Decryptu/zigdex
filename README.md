@@ -42,7 +42,22 @@ krabby   ▓▓▓▓▓▓▓▓▓▓  4.07ms
 
 ### Against its ports
 
-zigdex has two ports that print the same bytes for every sprite: [goosedex](https://github.com/Decryptu/goosedex) in Goose and [rattledex](https://github.com/Decryptu/rattledex) in Rattle, Anthropic's verified language. Rattle only targets x86-64 Linux, so the three were measured together there:
+zigdex has three ports that print the same bytes for every sprite: [goosedex](https://github.com/Decryptu/goosedex) in Goose, [rattledex](https://github.com/Decryptu/rattledex) in Rattle (Anthropic's verified language), and [blooddex](https://github.com/Decryptu/blooddex) in Blood.
+
+On macOS 27, Apple Silicon (`hyperfine -N`, 3,000 runs of `random`):
+
+| | zigdex | goosedex | blooddex |
+|:---|---:|---:|---:|
+| `random` | **1.17 ms** | 1.23 ms | 1.29 ms |
+| `pikachu` | **1.15 ms** | 1.38 ms | 1.22 ms |
+| `charizard-mega-x --shiny` | **1.11 ms** | 1.21 ms | 1.44 ms |
+| `1 25 150` | **1.18 ms** | 1.31 ms | 1.23 ms |
+| Peak memory | **1.56 MiB** | **1.56 MiB** | 1.61 MiB |
+| Binary size | 1.23 MB | **1.21 MB** | 1.22 MB |
+
+<sub>zigdex built with Zig 0.17.1 `-Doptimize=fast`, goosedex with its Makefile (`cc -O2`), blooddex with Blood 0.0.19 (`--opt s --lto full`).</sub>
+
+Rattle only targets x86-64 Linux, so zigdex, rattledex and goosedex were measured together there:
 
 | | zigdex | rattledex | goosedex |
 |:---|---:|---:|---:|
