@@ -14,12 +14,16 @@ pub const std_options_debug_io: std.Io = if (builtin.mode == .debug) std.Io.Thre
 // the run.
 pub fn main(init: std.process.Init.Minimal) u8 {
     return run(init.args.vector) catch |err| {
-        var buf: [64]u8 = undefined;
-        var stderr: FdWriter = .init(std.posix.STDERR_FILENO, &buf);
-        stderr.interface.print("zigdex: {t}\n", .{err}) catch {};
-        stderr.interface.flush() catch {};
+        printError("zigdex: {t}\n", .{err}) catch {};
         return 1;
     };
+}
+
+fn printError(comptime fmt: []const u8, args: anytype) !void {
+    var buf: [256]u8 = undefined;
+    var stderr: FdWriter = .init(std.posix.STDERR_FILENO, &buf);
+    try stderr.interface.print(fmt, args);
+    try stderr.interface.flush();
 }
 
 fn run(argv: []const [*:0]const u8) !u8 {
@@ -30,6 +34,17 @@ fn run(argv: []const [*:0]const u8) !u8 {
     var buf: [32 * 1024]u8 = undefined;
     var stdout: FdWriter = .init(std.posix.STDOUT_FILENO, &buf);
     const w = &stdout.interface;
+
+    if (!args.help) {
+        if (args.unknown) |option| {
+            try printError("Unknown option '{s}'. Try 'zigdex --help'.\n", .{option});
+            return 1;
+        }
+        if (args.random and args.name_count > 0) {
+            try printError("'random' can't be combined with a Pokemon name.\n", .{});
+            return 1;
+        }
+    }
 
     if (args.help or (!args.random and args.name_count == 0)) {
         try w.writeAll(cli.usage);
@@ -50,10 +65,7 @@ fn run(argv: []const [*:0]const u8) !u8 {
         if (!cli.isName(name)) continue;
         const pokemon = sprites.findPokemon(name) orelse {
             try w.flush();
-            var err_buf: [256]u8 = undefined;
-            var stderr: FdWriter = .init(std.posix.STDERR_FILENO, &err_buf);
-            try stderr.interface.print("Pokemon '{s}' not found.\n", .{name});
-            try stderr.interface.flush();
+            try printError("Pokemon '{s}' not found.\n", .{name});
             status = 1;
             continue;
         };
@@ -117,6 +129,12 @@ test "CLI parsing" {
     try std.testing.expect(args.shiny and args.random and args.hide_name and !args.help);
     try std.testing.expect(cli.isName("pikachu"));
     try std.testing.expect(!cli.isName("-s"));
+    try std.testing.expect(args.unknown == null);
+
+    const typo = cli.parse(&[_][*:0]const u8{ "pikachu", "--shinny", "-sr" });
+    try std.testing.expectEqual(1, typo.name_count);
+    try std.testing.expectEqualStrings("--shinny", typo.unknown.?);
+    try std.testing.expect(!cli.isName("--shinny"));
 }
 
 test "Pokemon lookup" {
@@ -127,6 +145,11 @@ test "Pokemon lookup" {
     try std.testing.expectEqualStrings("charizard-mega-x", sprites.text(sprites.findPokemon("Charizard (Mega X)").?.slug));
     try std.testing.expectEqualStrings("mr-mime", sprites.text(sprites.findPokemon("Mr. Mime").?.slug));
     try std.testing.expectEqual(1025, sprites.findPokemon("1025").?.idx);
+    for ([_][]const u8{ "Flabébé", "FLABÉBÉ", "flabebe" }) |name| try std.testing.expectEqual(669, sprites.findPokemon(name).?.idx);
+    for ([_][]const u8{ "Farfetch'd", "FARFETCH’D", "farfetchd" }) |name| try std.testing.expectEqual(83, sprites.findPokemon(name).?.idx);
+    try std.testing.expect(sprites.findPokemon("") == null);
+    try std.testing.expect(sprites.findPokemon("pikachu\xc3") == null);
+    try std.testing.expect(sprites.findPokemon(&@as([65]u8, @splat('a'))) == null);
     try std.testing.expect(sprites.findPokemon("0") == null);
     try std.testing.expect(sprites.findPokemon("1026") == null);
     try std.testing.expectEqual(25, sprites.findPokemon("000025").?.idx);

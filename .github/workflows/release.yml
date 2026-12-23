@@ -22,25 +22,26 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Zig
         run: |
-          curl -sSfL -o zig.tar.xz https://ziglang.org/download/0.17.0/zig-x86_64-linux-0.17.0.tar.xz
-          echo "1cbe9df9f27e6b78d14ccbca43b6703a404ef79ef1c463de901d7f088d4e2026  zig.tar.xz" | sha256sum -c
+          curl -sSfL -o zig.tar.xz https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz
+          echo "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a  zig.tar.xz" | sha256sum -c
           tar -xf zig.tar.xz
-          echo "$PWD/zig-x86_64-linux-0.17.0" >> "$GITHUB_PATH"
+          echo "$PWD/zig-x86_64-linux-0.17.1" >> "$GITHUB_PATH"
 
       - run: zig build test
 
       - name: Build and package
         run: |
-          for arch in aarch64 x86_64; do
-            zig build -Doptimize=fast -Dtarget=$arch-macos --prefix out/$arch
-            name=zigdex-$TAG-$arch-macos
-            tar -czf $name.tar.gz -C out/$arch/bin zigdex
-            (cd out/$arch/bin && zip -q "$GITHUB_WORKSPACE/$name.zip" zigdex)
+          for target in aarch64-macos x86_64-macos aarch64-linux x86_64-linux; do
+            zig build -Doptimize=fast -Dtarget=$target --prefix out/$target
+            name=zigdex-$TAG-$target
+            tar -czf $name.tar.gz -C out/$target/bin zigdex
+            (cd out/$target/bin && zip -q "$GITHUB_WORKSPACE/$name.zip" zigdex)
           done
+          out/x86_64-linux/bin/zigdex pikachu
           sha256sum *.tar.gz *.zip > checksums.txt
           md5sum *.tar.gz *.zip | sed 's/  / /' > md5sums.txt
           cat checksums.txt

@@ -30,8 +30,8 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
 
-    if (args.len != 4) {
-        std.debug.print("Usage: {s} <pokemon.json> <colorscripts_dir> <output_dir>\n", .{args[0]});
+    if (args.len != 5) {
+        std.debug.print("Usage: {s} <pokemon.json> <colorscripts_dir> <output_dir> <dep_file>\n", .{args[0]});
         return error.InvalidArgs;
     }
 
@@ -45,6 +45,7 @@ pub fn main(init: std.process.Init) !void {
     var entries: std.ArrayList(Entry) = .empty;
     var blob: std.ArrayList(u8) = .empty;
     var max_len: usize = 0;
+    var inputs: std.ArrayList([]const u8) = .empty;
     var pokemon_count: usize = 0;
 
     for (parsed.array.items) |item| {
@@ -53,7 +54,7 @@ pub fn main(init: std.process.Init) !void {
         if (idx != pokemon_count + 1) return error.PokedexNotContiguous;
         const slug = obj.get("slug").?.string;
         const name = obj.get("name").?.object.get("en").?.string;
-        try entries.append(arena, try addEntry(arena, io, sprites_dir, &blob, &max_len, idx, slug, name));
+        try entries.append(arena, try addEntry(arena, io, sprites_dir, &inputs, &blob, &max_len, idx, slug, name));
         pokemon_count += 1;
     }
 
@@ -66,7 +67,7 @@ pub fn main(init: std.process.Init) !void {
         for (forms.array.items) |form| {
             const slug = try std.fmt.allocPrint(arena, "{s}-{s}", .{ base_slug, form.string });
             const name = try formDisplayName(arena, base_name, form.string);
-            try entries.append(arena, try addEntry(arena, io, sprites_dir, &blob, &max_len, idx, slug, name));
+            try entries.append(arena, try addEntry(arena, io, sprites_dir, &inputs, &blob, &max_len, idx, slug, name));
         }
     }
 
@@ -129,6 +130,12 @@ pub fn main(init: std.process.Init) !void {
 
     try out_dir.writeFile(io, .{ .sub_path = "data.bin", .data = blob.items });
     try out_dir.writeFile(io, .{ .sub_path = "embedded_sprites.zig", .data = source.written() });
+
+    // Make-style list of the sprites read, so that changing one reruns this tool.
+    var deps: std.Io.Writer.Allocating = .init(arena);
+    try deps.writer.writeAll("sprites:");
+    for (inputs.items) |path| try deps.writer.print(" \"{s}/{s}\"", .{ args[2], path });
+    try cwd.writeFile(io, .{ .sub_path = args[4], .data = deps.written() });
 }
 
 /// Appends strings to the embedded data once each, formatting their location as a `Span` literal.
@@ -159,17 +166,15 @@ fn addEntry(
     arena: std.mem.Allocator,
     io: std.Io,
     dir: std.Io.Dir,
+    inputs: *std.ArrayList([]const u8),
     blob: *std.ArrayList(u8),
     max_len: *usize,
     idx: u16,
     slug: []const u8,
     name: []const u8,
 ) !Entry {
-    const regular = try loadSprite(arena, io, dir, "regular", slug);
-    const shiny = loadSprite(arena, io, dir, "shiny", slug) catch |err| switch (err) {
-        error.FileNotFound => regular,
-        else => return err,
-    };
+    const regular = try loadSprite(arena, io, dir, inputs, "regular", slug);
+    const shiny = try loadSprite(arena, io, dir, inputs, "shiny", slug);
 
     var encoded: std.Io.Writer.Allocating = .init(arena);
     try encode(arena, &encoded.writer, regular);
@@ -192,9 +197,20 @@ fn addEntry(
     };
 }
 
-fn loadSprite(arena: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, variant: []const u8, slug: []const u8) !Sprite {
+fn loadSprite(
+    arena: std.mem.Allocator,
+    io: std.Io,
+    dir: std.Io.Dir,
+    inputs: *std.ArrayList([]const u8),
+    variant: []const u8,
+    slug: []const u8,
+) !Sprite {
     const path = try std.fmt.allocPrint(arena, "{s}/{s}", .{ variant, slug });
-    const text = try dir.readFileAlloc(io, path, arena, .limited(1024 * 1024));
+    const text = dir.readFileAlloc(io, path, arena, .limited(1024 * 1024)) catch |err| {
+        std.debug.print("{s}: {t}\n", .{ path, err });
+        return err;
+    };
+    try inputs.append(arena, path);
     const sprite = parse(arena, text) catch |err| {
         std.debug.print("{s}: {t}\n", .{ path, err });
         return err;

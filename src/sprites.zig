@@ -20,13 +20,35 @@ pub fn findPokemon(query: []const u8) ?*const Pokemon {
 
     var buf: [64]u8 = undefined;
     if (query.len > buf.len) return null;
-    const key = std.ascii.lowerString(&buf, query);
+    const key = fold(&buf, query);
     const i = std.sort.binarySearch(embedded.Key, &embedded.keys, key, struct {
         fn order(k: []const u8, item: embedded.Key) std.math.Order {
             return std.mem.order(u8, k, text(item.key));
         }
     }.order) orelse return null;
     return &embedded.pokemon[embedded.keys[i].index];
+}
+
+/// Spells a name the way the table does: lowercase, accented Latin letters included, with a
+/// straight apostrophe for the curly one that phones and word processors type.
+fn fold(buf: *[64]u8, query: []const u8) []const u8 {
+    var n: usize = 0;
+    var i: usize = 0;
+    while (i < query.len) : (n += 1) {
+        const rest = query[i..];
+        if (std.mem.startsWith(u8, rest, "’")) {
+            buf[n] = '\'';
+            i += "’".len;
+        } else if (n > 0 and buf[n - 1] == 0xc3 and rest[0] >= 0x80 and rest[0] <= 0x9e and rest[0] != 0x97) {
+            // After 0xc3, UTF-8 has À to Þ here, 0x20 before their lowercase; 0x97 is ×.
+            buf[n] = rest[0] + 0x20;
+            i += 1;
+        } else {
+            buf[n] = std.ascii.toLower(rest[0]);
+            i += 1;
+        }
+    }
+    return buf[0..n];
 }
 
 pub fn randomPokemon(seed: u64) struct { *const Pokemon, bool } {

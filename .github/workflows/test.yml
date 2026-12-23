@@ -1,0 +1,46 @@
+name: Test
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+            sha256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            sha256: a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Zig
+        run: |
+          zig=zig-${{ matrix.arch }}-linux-0.17.1
+          curl -sSfL -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/0.17.1/$zig.tar.xz"
+          echo "${{ matrix.sha256 }}  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c
+          tar -xf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$zig" >> "$GITHUB_PATH"
+
+      - run: zig fmt --check build.zig src tools
+
+      - run: zig build test
+
+      - name: Build and run
+        run: |
+          zig build -Doptimize=fast
+          zig-out/bin/zigdex pikachu charizard-mega-x --shiny
+          zig-out/bin/zigdex random
+          if zig-out/bin/zigdex missingno; then exit 1; fi
+
+      - name: Build for macOS
+        run: zig build -Doptimize=fast -Dtarget=${{ matrix.arch }}-macos --prefix out

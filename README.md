@@ -4,7 +4,7 @@
 
 <img width="128" height="128" alt="zigdex-logo" src="https://github.com/user-attachments/assets/203c4298-687c-4c72-b2ed-791f5768bab8" />
 
-[![Zig](https://img.shields.io/badge/Zig-0.17.0-orange?logo=zig&logoColor=white)](https://ziglang.org/)
+[![Zig](https://img.shields.io/badge/Zig-0.17.1-orange?logo=zig&logoColor=white)](https://ziglang.org/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A fast, lightweight Pokemon sprite viewer for your terminal written in Zig.
@@ -85,7 +85,7 @@ brew install zigdex
 
 ### Manual Installation
 
-Download the appropriate binary for your architecture from the [releases page](https://github.com/Decryptu/zigdex/releases) and add it to your PATH.
+Download the binary for your system from the [releases page](https://github.com/Decryptu/zigdex/releases) and add it to your PATH. There are builds for macOS and Linux, each on Apple Silicon or ARM64 (`aarch64`) and Intel or AMD (`x86_64`). The Linux ones are static, so they run on any distribution.
 
 ## Building
 
@@ -103,7 +103,7 @@ This will:
 ## Usage
 
 ```bash
-# Random Pokemon (1/128 chance for shiny)
+# Random Pokemon among the 1025 species, not their alternate forms (1/128 chance for shiny)
 zigdex random
 zigdex --random
 
@@ -129,8 +129,8 @@ zigdex random --hide-name
 Add to your `.zshrc` or `.bashrc`:
 
 ```bash
-# Show random Pokemon on terminal start
-zigdex --random --hide-name
+# Show random Pokemon on terminal start, but not in scripts, scp or sftp
+[[ $- == *i* ]] && zigdex --random --hide-name
 
 # Or with fastfetch
 alias fastfetch='zigdex --random --hide-name | command fastfetch --logo-type file-raw --logo -'
@@ -164,6 +164,7 @@ zigdex/
 - Every sprite is stored as a palette plus two pixels per cell, with 256-color sprites converted to truecolor and transparent borders cropped
 - Each Pokemon's regular and shiny sprites share one deflate stream, and all streams are embedded as a single blob
 - At runtime the sprite is inflated and drawn with half blocks, emitting only the color changes each cell needs and resetting colors at every line end
+- The generator lists the sprites it read in a dep file, so `zig build` embeds them again when one changes
 - No runtime filesystem dependencies
 - Binary size: ~1.2MB (fully self-contained)
 
@@ -178,11 +179,11 @@ zigdex/
 
 Supports multiple lookup methods:
 
-- Case-insensitive name matching (`pikachu`, `PIKACHU`, `"Charizard (Mega X)"`)
+- Case-insensitive name matching (`pikachu`, `FLABÉBÉ`, `"Charizard (Mega X)"`), with a straight or curly apostrophe (`"Farfetch'd"`)
 - Slug matching (`charizard-mega-x`)
 - Pokedex number (`25`, `150`)
 
-Names and slugs are resolved with a binary search over a table sorted at build time. Unknown names are reported on stderr and make `zigdex` exit with status 1.
+Names and slugs are resolved with a binary search over a table sorted at build time. Unknown names and options are reported on stderr and make `zigdex` exit with status 1.
 
 ### Startup
 

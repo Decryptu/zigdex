@@ -19,18 +19,29 @@ pub const Args = struct {
     shiny: bool = false,
     hide_name: bool = false,
     name_count: usize = 0,
+    /// The first argument that looks like an option but isn't one.
+    unknown: ?[]const u8 = null,
 };
 
-/// Every argument that is not a flag names a Pokemon.
+/// Every argument that is not a flag names a Pokemon; no name starts with a dash.
 pub fn isName(arg: []const u8) bool {
-    return flags.get(arg) == null;
+    return flags.get(arg) == null and !isOption(arg);
+}
+
+fn isOption(arg: []const u8) bool {
+    return arg.len > 0 and arg[0] == '-';
 }
 
 pub fn parse(args: []const [*:0]const u8) Args {
     var result: Args = .{};
     for (args) |ptr| {
-        const flag = flags.get(std.mem.span(ptr)) orelse {
-            result.name_count += 1;
+        const arg = std.mem.span(ptr);
+        const flag = flags.get(arg) orelse {
+            if (!isOption(arg)) {
+                result.name_count += 1;
+            } else if (result.unknown == null) {
+                result.unknown = arg;
+            }
             continue;
         };
         switch (flag) {

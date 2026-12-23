@@ -18,6 +18,8 @@ pub fn build(b: *std.Build) void {
     run_gen.addFileArg(b.path("assets/pokemon.json"));
     run_gen.addDirectoryArg(b.path("assets/colorscripts"));
     const sprites_dir = run_gen.addOutputDirectoryArg("sprites");
+    // A directory argument is cached by its path alone; the dep file tracks every sprite read from it.
+    _ = run_gen.addDepFileOutputArg2("sprites.d", .{});
 
     const sprites = b.createModule(.{
         .root_source_file = sprites_dir.path(b, "embedded_sprites.zig"),
